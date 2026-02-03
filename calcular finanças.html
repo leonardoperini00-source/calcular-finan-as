@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Finanças - Ultimate Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f172a; --primary-light: #1e293b; --accent: #10b981; 
+            --danger: #ef4444; --warning: #f59e0b; --info: #3b82f6; --purple: #8b5cf6;
+            --pink: #ec4899; --cyan: #06b6d4;
+            --bg-body: #f8fafc; --card-bg: #ffffff; --text-main: #1e293b;
+            --text-muted: #64748b; --border: #e2e8f0; --transition: all 0.25s ease;
+        }
+
+        body.dark-mode {
+            --bg-body: #0f172a; --card-bg: #1e293b; --text-main: #f1f5f9;
+            --border: #334155; --text-muted: #94a3b8;
+        }
+
+        body.privacy-active #total-balance, 
+        body.privacy-active .tag-plus, 
+        body.privacy-active .tag-minus,
+        body.privacy-active #dash-income,
+        body.privacy-active #dash-expense,
+        body.privacy-active b[id*="val"],
+        body.privacy-active .list-item div:last-child {
+            filter: blur(8px);
+            pointer-events: none;
+            user-select: none;
+        }
+        .tag-satisfaction { background: #fef9c3; color: #854d0e; margin-left: 5px; font-size: 10px; padding: 2px 5px; border-radius: 4px; font-weight: bold; }
+        #life-cost-preview { display: block; margin-top: -10px; margin-bottom: 10px; font-size: 0.8rem; color: var(--accent); font-weight: 600; }
+
+        .pulse-warning { animation: pulse-red 2s infinite; border: 2px solid var(--danger) !important; }
+        @keyframes pulse-red { 
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg-body); margin: 0; color: var(--text-main); line-height: 1.5; transition: var(--transition); }
+        
+        #login-screen { position: fixed; inset: 0; background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+        body:not(.locked) #login-screen { display: none; }
+
+        .navbar { background: var(--primary); padding: 0 10px; display: flex; gap: 2px; position: sticky; top: 0; z-index: 100; overflow-x: auto; white-space: nowrap; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .tab-btn { background: none; border: none; color: #94a3b8; padding: 18px 12px; cursor: pointer; font-weight: 600; border-bottom: 3px solid transparent; font-size: 13px; }
+        .tab-btn.active { color: #fff; border-bottom-color: var(--accent); }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .tab-content { display: none; animation: fadeIn 0.4s ease; }
+        .tab-content.active { display: block; }
+        
+        .grid-main { display: grid; grid-template-columns: 1fr 380px; gap: 20px; }
+        @media (max-width: 1000px) { .grid-main { grid-template-columns: 1fr; } }
+
+        .panel { background: var(--card-bg); padding: 20px; border-radius: 16px; border: 1px solid var(--border); margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); transition: var(--transition); }
+        .balance-hero { background: linear-gradient(135deg, #0f172a 0%, #334155 100%); color: white; padding: 35px; border-radius: 24px; margin-bottom: 20px; position: relative; overflow: hidden; }
+        
+        .badge-rank { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.1); padding: 8px 15px; border-radius: 20px; font-size: 0.75rem; border: 1px solid rgba(255,255,255,0.2); }
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); outline: none; }
+        .btn { padding: 12px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; width: 100%; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-ghost { background: var(--border); color: var(--text-main); }
+        .btn-danger { color: var(--danger); background: rgba(239, 68, 68, 0.1); font-size: 12px; }
+
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid var(--border); }
+        .tag { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .tag-plus { background: #dcfce7; color: #166534; }
+        .tag-minus { background: #fee2e2; color: #991b1b; }
+        .tag-priority { background: #e0f2fe; color: #0369a1; margin-left: 5px; }
+
+        .progress-bg { background: var(--border); height: 12px; border-radius: 10px; margin: 10px 0; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); transition: width 0.8s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+
+        .badges-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 15px; }
+        .badge-item { text-align: center; opacity: 0.3; transition: 0.3s; filter: grayscale(1); padding: 5px; }
+        .badge-item.unlocked { opacity: 1; filter: grayscale(0); transform: scale(1.05); }
+        .badge-icon { font-size: 1.8rem; display: block; margin-bottom: 5px; }
+        .badge-name { font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 3000; }
+        .toast { background: var(--primary); color: white; padding: 12px 20px; border-radius: 8px; margin-top: 10px; animation: slideIn 0.3s ease; box-shadow: 0 10px 15px rgba(0,0,0,0.2); }
+
+        /* Styles para os NOVOS MÓDULOS (Chatbot & Monte Carlo) */
+        #chat-widget { position: fixed; bottom: 80px; right: 20px; width: 350px; height: 500px; background: var(--card-bg); border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); z-index: 2500; display: none; flex-direction: column; border: 1px solid var(--border); overflow: hidden; }
+        #chat-header { background: var(--primary); color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        #chat-messages { flex: 1; padding: 15px; overflow-y: auto; background: var(--bg-body); font-size: 0.9rem; }
+        .msg { margin-bottom: 10px; padding: 10px 15px; border-radius: 12px; max-width: 80%; word-wrap: break-word; }
+        .msg-bot { background: var(--border); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg-user { background: var(--accent); color: white; align-self: flex-end; margin-left: auto; border-bottom-right-radius: 2px; }
+        #chat-input-area { padding: 10px; background: var(--card-bg); border-top: 1px solid var(--border); display: flex; gap: 5px; }
+        #chat-toggle { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; background: var(--purple); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; cursor: pointer; box-shadow: 0 10px 20px rgba(139, 92, 246, 0.4); z-index: 2600; transition: transform 0.2s; }
+        #chat-toggle:hover { transform: scale(1.1); }
+
+        /* Estilo para tabela Monte Carlo */
+        .mc-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9rem; }
+        .mc-table th, .mc-table td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+        .mc-table th { background: var(--bg-body); color: var(--text-muted); }
+
+        /* Estilo Pomodoro */
+        .pomodoro-circle { width: 150px; height: 150px; border-radius: 50%; border: 8px solid var(--border); margin: 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .pomodoro-circle.active { border-color: var(--pink); animation: pulse-pink 2s infinite; }
+        @keyframes pulse-pink { 0% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(236, 72, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); } }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @media print { .navbar, .btn, input, select, #toast-container, #chat-toggle, #chat-widget { display: none !important; } .tab-content { display: block !important; } }
+    </style>
+</head>
+<body class="locked">
+
+<div id="toast-container"></div>
+
+<div id="chat-toggle" onclick="toggleChat()">🤖</div>
+<div id="chat-widget">
+    <div id="chat-header">
+        <span><b>FinanceBot</b> <small>v1.0</small></span>
+        <span onclick="toggleChat()">✕</span>
+    </div>
+    <div id="chat-messages">
+        <div class="msg msg-bot">Olá! Sou sua IA financeira. Pergunte-me sobre seus gastos, saldo ou peça uma dica.</div>
+    </div>
+    <div id="chat-input-area">
+        <input type="text" id="chat-input" placeholder="Digite aqui..." onkeypress="handleChat(event)" style="margin:0; flex:1;">
+        <button class="btn btn-primary" onclick="sendChat()" style="width: 40px;">➤</button>
+    </div>
+</div>
+
+<div id="login-screen">
+    <div class="panel" style="width: 360px; text-align: center; border: none; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
+        <h1 style="font-weight: 800; letter-spacing: -1px;">FINANCE <span style="color: var(--accent)">PRO</span></h1>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 25px;">controle de finanças ultimate</p>
+        <input type="password" id="login-pass" placeholder="Código de Acesso">
+        <button class="btn btn-primary" onclick="login()">ACESSAR TERMINAL</button>
+    </div>
+</div>
+
+<div id="app">
+    <nav class="navbar">
+        <button class="tab-btn active" onclick="openTab(event, 'Quadro')">📊 Quadro</button>
+        <button class="tab-btn" onclick="openTab(event, 'extrato')">📜 Extrato</button>
+        <button class="tab-btn" onclick="openTab(event, 'cartoes')">💳 Cartões</button>
+        <button class="tab-btn" onclick="openTab(event, 'invest')">💰 Investir</button>
+        <button class="tab-btn" onclick="openTab(event, 'montecarlo')">🎲 Futuro+</button> <button class="tab-btn" onclick="openTab(event, 'metas')">🎯 Metas</button>
+        <button class="tab-btn" onclick="openTab(event, 'dividas')">💣 Dívidas</button> <button class="tab-btn" onclick="openTab(event, 'recorrencia')">🔄 Recorrência</button>
+        <button class="tab-btn" onclick="openTab(event, 'saude')">🏥 Saúde</button>
+        <button class="tab-btn" onclick="openTab(event, 'pomodoro')">🍅 Foco</button> <button class="tab-btn" onclick="openTab(event, 'cambio')">🌍 Câmbio</button>
+        <button class="tab-btn" onclick="openTab(event, 'educacao')">🎓 Edu</button> <button class="tab-btn" onclick="openTab(event, 'simulador')">🧮 Simula</button>
+        <button class="tab-btn" onclick="openTab(event, 'config')">⚙️ Config</button>
+        <button class="tab-btn" onclick="toggleTheme()" id="theme-btn">🌙 Dark</button>
+        <button class="tab-btn" onclick="toggleGhostMode()" style="color: var(--info)">👻 Ghost</button>
+        <button class="tab-btn" onclick="logout()" style="color: var(--danger)">🚪 Sair</button>
+    </nav>
+
+    <div class="container">
+        <div id="Quadro" class="tab-content active">
+            <div id="budget-alerts"></div>
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="balance-hero">
+                        <div class="badge-rank" id="user-rank">Nível: Analisando...</div>
+                        <small style="letter-spacing: 2px; opacity: 0.8;">PATRIMÔNIO LÍQUIDO CONSOLIDADO</small>
+                        <h1 id="total-balance" style="font-size: 3.5rem; margin: 10px 0; font-weight: 800;">R$ 0,00</h1>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                            <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 12px;">
+                                <small>ENTRADAS DO MÊS</small><br>
+                                <b id="dash-income" style="font-size: 1.2rem; color: var(--accent);">R$ 0,00</b>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 12px;">
+                                <small>SAÍDAS DO MÊS</small><br>
+                                <b id="dash-expense" style="font-size: 1.2rem; color: var(--danger);">R$ 0,00</b>
+                            </div>
+                        </div>
+                        <div style="margin-top: 20px; display: flex; justify-content: space-between; font-size: 0.9rem;">
+                            <span>Previsão de Fechamento: <b id="forecast-val">R$ 0,00</b></span>
+                            <span>Taxa de Poupança: <b id="savings-rate">0%</b></span>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>⚡ Lançamento</h3>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <input type="text" id="q-desc" placeholder="O que você comprou/recebeu?">
+                            <input type="date" id="q-date">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                            <input type="number" id="q-amount" placeholder="Valor (R$)" oninput="updateLifeCost(); checkExpensivePurchase()">
+                            <select id="q-cat">
+                                <option>💰 Geral</option><option>🍔 Alimentação</option>
+                                <option>🏠 Moradia</option><option>🚗 Transporte</option>
+                                <option>🎮 Lazer</option><option>🎓 Educação</option>
+                                <option>🏥 Saúde</option><option>📱 Assinaturas</option>
+                                <option>🛒 Compras</option>
+                            </select>
+                            <select id="q-type"><option value="minus">Débito (Saída)</option><option value="plus">Crédito (Entrada)</option></select>
+                        </div>
+                        <small id="life-cost-preview"></small>
+                        <div style="margin-top: 0px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="q-impulse" style="width: auto; margin: 0;">
+                            <label for="q-impulse" style="font-size: 0.85rem; color: var(--danger);">🛍️ Foi uma compra por impulso?</label>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                            <select id="q-priority">
+                                <option value="Essencial">✅ Necessidade Essencial</option>
+                                <option value="Desejo">✨ Desejo/Lazer</option>
+                                <option value="Extra">📦 Extra/Supérfluo</option>
+                            </select>
+                            <select id="q-satisfaction">
+                                <option value="5">⭐⭐⭐⭐⭐ (Amei)</option>
+                                <option value="3">⭐⭐⭐ (Ok)</option>
+                                <option value="1">⭐ (Arrependimento)</option>
+                            </select>
+                            <button class="btn btn-primary" onclick="addEntry()">EFETUAR LANÇAMENTO</button>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div class="panel">
+                            <h3>🛡️ Reserva de Emergência</h3>
+                            <p><small>Alvo baseado nos gastos mensais.</small></p>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                <select id="reserve-months">
+                                    <option value="6">6 Meses</option>
+                                    <option value="12">12 Meses</option>
+                                </select>
+                                <button class="btn btn-primary" onclick="calcEmergencyReserve()">CALCULAR</button>
+                            </div>
+                            <div id="reserve-result" style="margin-top: 15px; padding: 15px; border-radius: 10px; display: none;"></div>
+                        </div>
+                        <div class="panel">
+                            <h3>📄 Fechamento Mensal</h3>
+                            <p><small>Gere um relatório PDF consolidado.</small></p>
+                            <button class="btn btn-ghost" onclick="generatePDFReport()" style="border: 2px solid var(--accent);">
+                                🚀 GERAR RELATÓRIO PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>📈 Performance Temporal</h3>
+                        <canvas id="evolutionChart" style="max-height: 350px;"></canvas>
+                    </div>
+                </div>
+
+                <div class="side-col">
+                    <div class="panel">
+                        <h3>🏆 Conquistas Desbloqueadas</h3>
+                        <div class="badges-grid" id="badges-container"></div>
+                    </div>
+                    <div class="panel">
+                        <h3>📅 Próximos Vencimentos</h3>
+                        <div id="calendar-list" style="max-height: 250px; overflow-y: auto;"></div>
+                    </div>
+                    <div class="panel"><h3>💰 Distribuição de Capital</h3><canvas id="assetChart"></canvas></div>
+                    <div class="panel"><h3>📊 Gastos por Categoria</h3><canvas id="categoryChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="extrato" class="tab-content">
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <h3>📜 Livro de Registros</h3>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn btn-ghost" onclick="exportToCSV()" style="width: auto;">📥 Exportar CSV</button>
+                        <input type="month" id="filter-month" onchange="renderAll()" style="width: auto; margin:0;">
+                        <select id="filter-priority" onchange="renderAll()" style="width: auto; margin:0;">
+                            <option value="todos">Todas Prioridades</option>
+                            <option value="Essencial">Essencial</option>
+                            <option value="Desejo">Desejo</option>
+                            <option value="Extra">Extra</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="text" id="search-history" placeholder="Buscar em descrições ou categorias..." onkeyup="renderAll()" style="margin-top: 15px;">
+                <div id="full-history-list"></div>
+                <div style="margin-top: 30px; border-top: 2px dashed var(--border); padding-top: 20px;">
+                    <button class="btn btn-danger" onclick="clearAll()">💥 FORMATAR TODOS OS DADOS</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="cartoes" class="tab-content">
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="panel">
+                        <h3>💳 Gestão de Cartões de Crédito</h3>
+                        <p><small>Controle o limite tomado para não comprometer sua renda futura.</small></p>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px;">
+                            <input type="text" id="card-name" placeholder="Apelido (ex: Nubank)">
+                            <input type="number" id="card-limit" placeholder="Limite Total">
+                            <input type="number" id="card-used" placeholder="Fatura Atual">
+                            <button class="btn btn-primary" onclick="addCard()">ADICIONAR</button>
+                        </div>
+                        <div id="card-list" style="margin-top: 20px;"></div>
+                    </div>
+                </div>
+                <div class="side-col">
+                    <div class="panel">
+                        <h3>ℹ️ Info Crédito</h3>
+                        <p>Lembre-se: Limite de cartão não é extensão de salário. O valor utilizado aqui reduz seu Patrimônio Líquido real.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="invest" class="tab-content">
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="panel">
+                        <h3>📈 Gestão de Ativos</h3>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px;">
+                            <input type="text" id="inv-name" placeholder="Ticker ou Nome do Ativo">
+                            <input type="number" id="inv-val" placeholder="Total Investido">
+                            <button class="btn btn-primary" onclick="addInvestment()" style="width: 50px;">+</button>
+                        </div>
+                        <button class="btn btn-ghost" onclick="generateTaxReport()" style="margin-top:10px;">📄 Gerar Relatório p/ I.R.</button>
+                        <div id="invest-list"></div>
+                    </div>
+                    <div class="panel">
+                        <h3>🧮 Calculador de Preço Médio</h3>
+                        <p><small>Calcule o custo médio após novas aquisições de ações/FIIs.</small></p>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                            <input type="number" id="pm-qtd-atual" placeholder="Qtd. Atual">
+                            <input type="number" id="pm-preco-atual" placeholder="Preço Médio Atual">
+                            <input type="number" id="pm-qtd-nova" placeholder="Nova Qtd. Comprada">
+                            <input type="number" id="pm-preco-novo" placeholder="Preço da Compra">
+                        </div>
+                        <button class="btn btn-primary" onclick="calcPM()">CALCULAR NOVO PREÇO MÉDIO</button>
+                        <div id="pm-res" style="margin-top:15px; text-align:center; font-weight:bold;"></div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>💰 Renda Passiva (Dividendos)</h3>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px;">
+                            <input type="text" id="div-asset" placeholder="Fonte (ex: MXRF11)">
+                            <input type="number" id="div-amount" placeholder="Valor Recebido">
+                            <button class="btn btn-primary" onclick="addDividend()">Registrar</button>
+                        </div>
+                        <div id="div-history" style="margin-top: 15px;"></div>
+                    </div>
+                </div>
+                <div class="side-col">
+                    <div class="panel"><h3>Alocação Estratégica</h3><canvas id="investChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="montecarlo" class="tab-content">
+            <div class="panel">
+                <h3>🎲 Simulação de Monte Carlo (Aposentadoria)</h3>
+                <p><small>Este módulo simula 1000 cenários de mercado possíveis para estimar seu patrimônio futuro com base na volatilidade histórica. Não é garantia, é probabilidade.</small></p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px;">
+                    <div><label>Aporte Mensal (R$)</label><input type="number" id="mc-contrib"></div>
+                    <div><label>Anos</label><input type="number" id="mc-years" value="20"></div>
+                    <div><label>Risco (Volatilidade %)</label><input type="number" id="mc-risk" value="15" placeholder="15% ações"></div>
+                    <div><label>Retorno Médio (%)</label><input type="number" id="mc-return" value="10"></div>
+                </div>
+                <button class="btn btn-primary" onclick="runMonteCarlo()">RODAR 1000 SIMULAÇÕES</button>
+                <div id="mc-results" style="margin-top: 20px; display:none;">
+                    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:20px; text-align:center;">
+                        <div class="panel" style="background:rgba(239,68,68,0.1); border-color:var(--danger)">
+                            <h4 style="color:var(--danger)">Pior Caso (10%)</h4>
+                            <h2 id="mc-worst"></h2>
+                        </div>
+                        <div class="panel" style="background:rgba(59,130,246,0.1); border-color:var(--info)">
+                            <h4 style="color:var(--info)">Cenário Médio</h4>
+                            <h2 id="mc-avg"></h2>
+                        </div>
+                        <div class="panel" style="background:rgba(16,185,129,0.1); border-color:var(--accent)">
+                            <h4 style="color:var(--accent)">Melhor Caso (90%)</h4>
+                            <h2 id="mc-best"></h2>
+                        </div>
+                    </div>
+                    <canvas id="mcChart" style="max-height: 300px; margin-top:20px;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="metas" class="tab-content">
+            <div class="panel">
+                <h3>🎯 Objetivos de Curto/Longo Prazo</h3>
+                <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px;">
+                    <input type="text" id="goal-name" placeholder="Ex: Comprar Carro">
+                    <input type="number" id="goal-target" placeholder="Valor Alvo (R$)">
+                    <button class="btn btn-primary" onclick="addGoal()">CRIAR META</button>
+                </div>
+                <div id="goals-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-top: 20px;"></div>
+                
+                <div class="panel" style="max-width: 800px; margin: 20px auto 0 auto; border: 1px dashed var(--accent);">
+                    <h3>🚀 Simulador de Conquistas (Sonhos)</h3>
+                    <p>O sistema cruza seu lucro mensal médio para estimar a data da sua conquista.</p>
+                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+                        <input type="text" id="dream-name" placeholder="Qual o seu sonho?">
+                        <input type="number" id="dream-price" placeholder="Preço Estimado">
+                    </div>
+                    <button class="btn btn-primary" onclick="calcDream()">RODAR SIMULAÇÃO</button>
+                    <div id="dream-res" style="margin-top: 25px; padding: 20px; border-radius: 12px; font-size: 1.1rem;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dividas" class="tab-content">
+            <div class="panel">
+                <h3>💣 War Room: Eliminador de Dívidas</h3>
+                <p>Cadastre suas dívidas para gerar um plano estratégico de eliminação (Snowball vs Avalanche).</p>
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px;">
+                    <input type="text" id="debt-name" placeholder="Nome (Ex: Cartão X)">
+                    <input type="number" id="debt-val" placeholder="Valor Atual">
+                    <input type="number" id="debt-rate" placeholder="Juros % a.m.">
+                    <input type="number" id="debt-min" placeholder="Pagamento Mínimo">
+                    <button class="btn btn-danger" onclick="addDebt()">Cadastrar</button>
+                </div>
+                <div id="debt-list" style="margin-top: 20px;"></div>
+                <hr style="margin: 20px 0; border-color: var(--border);">
+                <div style="display: flex; gap: 20px; align-items: center;">
+                    <input type="number" id="debt-budget" placeholder="Valor disponível p/ pagar dívidas (Total)" style="margin:0;">
+                    <button class="btn btn-primary" onclick="calcDebtStrategy()">Gerar Estratégia</button>
+                </div>
+                <div id="debt-strategy-res" style="margin-top:20px;"></div>
+            </div>
+        </div>
+
+        <div id="recorrencia" class="tab-content">
+            <div class="panel">
+                <h3>🔄 Assinaturas e Contas Fixas</h3>
+                <p><small>Lançamentos automáticos mensais que impactam seu fluxo de caixa.</small></p>
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px;">
+                    <input type="text" id="rec-desc" placeholder="Nome do Serviço">
+                    <input type="number" id="rec-amount" placeholder="Valor">
+                    <select id="rec-type"><option value="minus">Despesa</option><option value="plus">Receita</option></select>
+                    <button class="btn btn-primary" onclick="addRecurrent()">+</button>
+                </div>
+                <div id="recurrent-list"></div>
+            </div>
+        </div>
+
+        <div id="saude" class="tab-content">
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="panel" id="health-status" style="text-align: center; padding: 50px;"></div>
+                    <div class="panel">
+                        <h3>🌍 Arbitragem Geográfica</h3>
+                        <p><small>Seu padrão de vida atual em outras moedas:</small></p>
+                        <div id="geo-arbitrage" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+                    </div>
+                    <div class="panel">
+                        <h3>⏳ Burn Rate & Sobrevivência</h3>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; text-align: center;">
+                            <div>
+                                <small>Custo por Hora (Vida)</small>
+                                <h2 id="cost-hour" style="color: var(--danger);">R$ 0,00</h2>
+                            </div>
+                            <div>
+                                <small>Custo por Dia (Vida)</small>
+                                <h2 id="cost-day" style="color: var(--danger);">R$ 0,00</h2>
+                            </div>
+                        </div>
+                        <h1 id="survival-timer" style="color: var(--info); font-size: 4rem; text-align: center; margin-top: 20px;">---</h1>
+                        <p style="text-align: center; color: var(--text-muted);">Tempo estimado de autonomia financeira</p>
+                    </div>
+                    <div class="panel">
+                        <h3>🔥 Progresso FIRE (Independência Financeira)</h3>
+                        <p><small>Progresso para viver de renda (Regra dos 4%)</small></p>
+                        <div class="progress-bg" style="height: 25px;"><div id="fire-progress" class="progress-fill" style="width: 0%; background: var(--purple);"></div></div>
+                        <p style="text-align: right;" id="fire-text">0%</p>
+                    </div>
+                </div>
+                <div class="side-col">
+                    <div class="panel">
+                        <h3>🛡️ Radar de Solidez</h3>
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                    <div class="panel">
+                        <h3>💡 Recomendações do Sistema</h3>
+                        <div id="smart-tips"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="pomodoro" class="tab-content">
+            <div class="panel" style="text-align: center; max-width: 500px; margin: auto;">
+                <h3>🍅 Pomodoro Lucrativo</h3>
+                <p>Quanto dinheiro você "gera" mantendo o foco? Baseado no seu custo/hora.</p>
+                <div id="pomo-circle" class="pomodoro-circle">
+                    <h1 id="pomo-timer" style="margin:0; font-size: 2.5rem;">25:00</h1>
+                    <small id="pomo-status">Pausado</small>
+                </div>
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: var(--accent); margin: 0;">Ganhos na Sessão:</h3>
+                    <h2 id="pomo-money" style="margin: 0;">R$ 0,00</h2>
+                </div>
+                <button class="btn btn-primary" onclick="togglePomodoro()">INICIAR / PAUSAR</button>
+                <button class="btn btn-ghost" onclick="resetPomodoro()" style="margin-top: 10px;">RESETAR</button>
+            </div>
+        </div>
+
+        <div id="cambio" class="tab-content">
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="panel">
+                        <h3>🌍 Terminal de Moedas</h3>
+                        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
+                            <div style="flex: 1;">
+                                <select id="from-curr" onchange="convertCurrency()">
+                                    <option value="BRL">🇧🇷 Real (BRL)</option>
+                                    <option value="USD">🇺🇸 Dólar (USD)</option>
+                                    <option value="EUR">🇪🇺 Euro (EUR)</option>
+                                    <option value="GBP">🇬🇧 Libra (GBP)</option>
+                                    <option value="BTC">₿ Bitcoin (BTC)</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-ghost" onclick="swapCurrencies()" style="width: 60px;">⇄</button>
+                            <div style="flex: 1;">
+                                <select id="to-curr" onchange="convertCurrency()">
+                                    <option value="USD" selected>🇺🇸 Dólar (USD)</option>
+                                    <option value="BRL">🇧🇷 Real (BRL)</option>
+                                    <option value="EUR">🇪🇺 Euro (EUR)</option>
+                                    <option value="JPY">🇯🇵 Iene (JPY)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <input type="number" id="conv-amt" value="1" oninput="convertCurrency()" style="font-size: 1.5rem; padding: 15px;">
+                        <div id="conv-card" class="panel" style="background: var(--bg-body); border: 3px solid var(--accent); text-align: center;">
+                            <div id="conv-res" style="font-size: 3rem; font-weight: 800; color: var(--accent);">---</div>
+                            <div id="conv-details" style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="side-col">
+                    <div class="panel">
+                        <h3>💎 Seu Patrimônio Global</h3>
+                        <p><small>Seu saldo total convertido:</small></p>
+                        <div id="global-wealth" style="font-size: 1.2rem; font-weight: bold; color: var(--info);">---</div>
+                    </div>
+                    <div class="panel">
+                        <h3>📊 Variação 24h</h3>
+                        <div id="curr-stats"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="educacao" class="tab-content">
+            <div class="panel">
+                <h3>🎓 Glossário Financeiro Interativo</h3>
+                <input type="text" id="edu-search" placeholder="Pesquisar termo (ex: SELIC, FII, ROI)..." onkeyup="filterEdu()">
+                <div id="edu-list" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;"></div>
+            </div>
+        </div>
+
+        <div id="simulador" class="tab-content">
+            <div class="grid-main">
+                <div class="main-col">
+                    <div class="panel">
+                        <h3>📈 Calculadora de Juros Compostos</h3>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <input type="number" id="sim-init" placeholder="Investimento Inicial">
+                            <input type="number" id="sim-mon" placeholder="Aporte Mensal">
+                            <input type="number" id="sim-rate" placeholder="Taxa Anual %">
+                            <input type="number" id="sim-years" placeholder="Anos">
+                        </div>
+                        <button class="btn btn-primary" onclick="calcCompound()">CALCULAR PROJEÇÃO</button>
+                        <div id="sim-res" style="margin-top: 25px; font-size: 2rem; font-weight: 800; color: var(--accent); text-align: center;"></div>
+                    </div>
+                    <div class="panel">
+                        <h3>🏠 Financiamento vs. Aluguel</h3>
+                        <p><small>Onde seu dinheiro rende mais?</small></p>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <input type="number" id="fva-imovel" placeholder="Valor do Imóvel">
+                            <input type="number" id="fva-parcela" placeholder="Parcela Financiamento">
+                            <input type="number" id="fva-aluguel" placeholder="Valor Aluguel">
+                            <input type="number" id="fva-selic" placeholder="Selic Anual %" value="10.75">
+                        </div>
+                        <button class="btn btn-primary" onclick="calcFva()">COMPARAR AGORA</button>
+                        <div id="fva-res" style="margin-top:15px; font-size:0.9rem;"></div>
+                    </div>
+                </div>
+                <div class="side-col">
+                    <div class="panel">
+                        <h3>🔓 Meta de Liberdade (Regra 4%)</h3>
+                        <input type="number" id="fire-cost" placeholder="Quanto quer gastar por mês?">
+                        <button class="btn btn-ghost" onclick="calcFIRE()">CALCULAR NÚMERO FIRE</button>
+                        <div id="fire-res" style="margin-top: 20px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="config" class="tab-content">
+            <div class="panel" style="max-width: 700px; margin: auto;">
+                <h3>⚙️ Configuração de Limites Mensais</h3>
+                <p style="color: var(--text-muted);">Defina quanto você aceita gastar por categoria. O sistema travará em vermelho ao atingir.</p>
+                <div id="budget-settings" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;"></div>
+                <button class="btn btn-primary" onclick="saveBudgets()" style="margin-top: 20px;">SALVAR PREFERÊNCIAS</button>
+                
+                <hr style="margin: 30px 0; border: 0; border-top: 1px solid var(--border);">
+                
+                <h3>📦 Gerenciamento de Dados (Backup)</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="btn btn-ghost" onclick="backupData()">⬇️ Baixar Backup (JSON)</button>
+                    <label class="btn btn-ghost">
+                        ⬆️ Restaurar Backup <input type="file" onchange="importData(event)" style="display: none;">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- ESTADO INICIAL DO APP ---
+    let state = JSON.parse(localStorage.getItem('fipro_god_mode')) || {
+        entries: [], investments: [], goals: [], recurrents: [],
+        cards: [], dividends: [], debts: [], // Added debts
+        config: { hourlyRate: 15.62, privacyMode: false },
+        budgets: { "💰 Geral": 0, "🍔 Alimentação": 0, "🏠 Moradia": 0, "🚗 Transporte": 0, "🎮 Lazer": 0, "🎓 Educação": 0, "🏥 Saúde": 0, "📱 Assinaturas": 0, "🛒 Compras": 0 }
+    };
+
+    // Garantir que novos arrays existam ao carregar saves antigos
+    if(!state.cards) state.cards = [];
+    if(!state.dividends) state.dividends = [];
+    if(!state.debts) state.debts = [];
+    if(!state.config) state.config = { hourlyRate: 15.62, privacyMode: false };
+    if(!state.envelopes) state.envelopes = [];
+
+    let charts = {};
+    document.getElementById('q-date').valueAsDate = new Date();
+
+    // --- FUNÇÕES UTILITÁRIAS ---
+    function toast(msg) {
+        const t = document.createElement('div'); t.className = 'toast'; t.innerText = msg;
+        document.getElementById('toast-container').appendChild(t);
+        setTimeout(() => t.remove(), 3000);
+    }
+
+    function login() {
+        if(document.getElementById('login-pass').value.length >= 4) {
+            document.body.classList.remove('locked');
+            toast("Bem-vindo ao Finance Pro Ultimate!");
+            renderAll();
+        } else { alert("Acesso Negado."); }
+    }
+    function logout() { document.body.classList.add('locked'); }
+    
+    function toggleTheme() {
+        document.body.classList.toggle('dark-mode');
+        document.getElementById('theme-btn').innerText = document.body.classList.contains('dark-mode') ? '☀️ Light' : '🌙 Dark';
+    }
+
+    function openTab(evt, id) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        evt.currentTarget.classList.add('active');
+        renderAll();
+    }
+
+    function save() {
+        localStorage.setItem('fipro_god_mode', JSON.stringify(state));
+        renderAll();
+    }
+
+    function toggleGhostMode() {
+        document.body.classList.toggle('privacy-active');
+        state.config.privacyMode = document.body.classList.contains('privacy-active');
+        toast(state.config.privacyMode ? "Modo Ghost Ativado" : "Modo Ghost Desativado");
+    }
+
+    // --- LÓGICA DE DÍVIDAS (NOVO) ---
+    function addDebt() {
+        const name = document.getElementById('debt-name').value;
+        const val = parseFloat(document.getElementById('debt-val').value);
+        const rate = parseFloat(document.getElementById('debt-rate').value);
+        const min = parseFloat(document.getElementById('debt-min').value);
+        if(name && val && rate) {
+            state.debts.push({ name, val, rate, min });
+            save();
+            toast("Dívida registrada (Vamos acabar com ela!)");
+            document.getElementById('debt-name').value = "";
+            document.getElementById('debt-val').value = "";
+        }
+    }
+
+    function renderDebts() {
+        const list = document.getElementById('debt-list');
+        if(!list) return;
+        list.innerHTML = state.debts.map((d, i) => `
+            <div class="list-item" style="border-left: 4px solid var(--danger);">
+                <div>
+                    <b>${d.name}</b> <small>(${d.rate}% a.m.)</small><br>
+                    <small>Mínimo: R$ ${d.min}</small>
+                </div>
+                <div>
+                    <span style="color:var(--danger); font-weight:bold;">R$ ${d.val.toFixed(2)}</span>
+                    <button onclick="state.debts.splice(${i},1);save()" style="border:none;background:none;cursor:pointer;margin-left:5px;">🗑️</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function calcDebtStrategy() {
+        const budget = parseFloat(document.getElementById('debt-budget').value);
+        if(!budget || state.debts.length === 0) return toast("Defina o orçamento e cadastre dívidas.");
+        
+        // Snowball: Menor saldo primeiro
+        let snowball = [...state.debts].sort((a,b) => a.val - b.val);
+        // Avalanche: Maior juro primeiro
+        let avalanche = [...state.debts].sort((a,b) => b.rate - a.rate);
+
+        let html = `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <div class="panel" style="background:rgba(59,130,246,0.05)">
+                <h4 style="color:var(--info)">❄️ Bola de Neve (Psicológico)</h4>
+                <p style="font-size:0.8rem">Foca em eliminar pequenas dívidas rápido para motivar.</p>
+                <ol style="padding-left:15px; font-size:0.85rem">
+                    ${snowball.map(d => `<li>Pagar <b>${d.name}</b> primeiro</li>`).join('')}
+                </ol>
+            </div>
+            <div class="panel" style="background:rgba(16,185,129,0.05)">
+                <h4 style="color:var(--accent)">🏔️ Avalanche (Matemático)</h4>
+                <p style="font-size:0.8rem">Foca nos juros mais altos. Você paga menos no total.</p>
+                <ol style="padding-left:15px; font-size:0.85rem">
+                    ${avalanche.map(d => `<li>Pagar <b>${d.name}</b> primeiro</li>`).join('')}
+                </ol>
+            </div>
+        </div>`;
+        document.getElementById('debt-strategy-res').innerHTML = html;
+    }
+
+    // --- MONTE CARLO (NOVO) ---
+    function runMonteCarlo() {
+        const contrib = parseFloat(document.getElementById('mc-contrib').value);
+        const years = parseFloat(document.getElementById('mc-years').value);
+        const risk = parseFloat(document.getElementById('mc-risk').value) / 100; // Volatilidade
+        const meanReturn = parseFloat(document.getElementById('mc-return').value) / 100; // Retorno médio
+        const initial = parseFloat(document.getElementById('total-balance').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+
+        if(!contrib) return toast("Preencha o aporte mensal");
+
+        const simulations = 1000;
+        const months = years * 12;
+        const results = [];
+
+        // Rodar 1000 cenários
+        for(let s=0; s<simulations; s++) {
+            let balance = initial;
+            for(let m=0; m<months; m++) {
+                // Retorno aleatório com distribuição normal (aprox)
+                // Usando Box-Muller transform
+                let u = 0, v = 0;
+                while(u === 0) u = Math.random(); 
+                while(v === 0) v = Math.random();
+                let z = Math.sqrt( -2.0 * Math.log( u ) ) * Math.cos( 2.0 * Math.PI * v );
+                
+                let monthlyReturn = (meanReturn / 12) + (risk / Math.sqrt(12) * z);
+                balance = balance * (1 + monthlyReturn) + contrib;
+            }
+            results.push(balance);
+        }
+
+        results.sort((a,b) => a-b);
+        const worst = results[Math.floor(simulations * 0.10)]; // 10º percentil
+        const avg = results[Math.floor(simulations * 0.50)]; // Mediana
+        const best = results[Math.floor(simulations * 0.90)]; // 90º percentil
+
+        document.getElementById('mc-results').style.display = 'block';
+        document.getElementById('mc-worst').innerText = "R$ " + worst.toLocaleString('pt-BR', {maximumFractionDigits:0});
+        document.getElementById('mc-avg').innerText = "R$ " + avg.toLocaleString('pt-BR', {maximumFractionDigits:0});
+        document.getElementById('mc-best').innerText = "R$ " + best.toLocaleString('pt-BR', {maximumFractionDigits:0});
+
+        // Gráfico MC
+        if(charts.mc) charts.mc.destroy();
+        charts.mc = new Chart(document.getElementById('mcChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Pior Caso (10%)', 'Mediano', 'Melhor Caso (90%)'],
+                datasets: [{
+                    label: 'Patrimônio Projetado',
+                    data: [worst, avg, best],
+                    backgroundColor: ['#ef4444', '#3b82f6', '#10b981']
+                }]
+            }
+        });
+    }
+
+    // --- POMODORO (NOVO) ---
+    let pomoInterval;
+    let pomoTime = 25 * 60;
+    let pomoRunning = false;
+    let moneyEarned = 0;
+
+    function togglePomodoro() {
+        const btn = document.querySelector('#pomodoro .btn-primary');
+        const status = document.getElementById('pomo-status');
+        const circle = document.getElementById('pomo-circle');
+        
+        if(pomoRunning) {
+            clearInterval(pomoInterval);
+            pomoRunning = false;
+            btn.innerText = "RETOMAR";
+            status.innerText = "Pausado";
+            circle.classList.remove('active');
+        } else {
+            pomoRunning = true;
+            btn.innerText = "PAUSAR";
+            status.innerText = "Focando...";
+            circle.classList.add('active');
+            
+            // Custo hora
+            const expStr = document.getElementById('dash-expense')?.innerText || "0";
+            const exp = parseFloat(expStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+            // Assumindo que o custo de vida é pago pelo trabalho. Se custo hora é X, cada segundo focado "paga" Y.
+            // Usando config hourlyRate se disponível, ou estimando pelo custo de vida.
+            const hourlyRate = state.config.hourlyRate || 20;
+            const moneyPerSec = hourlyRate / 3600;
+
+            pomoInterval = setInterval(() => {
+                if(pomoTime > 0) {
+                    pomoTime--;
+                    moneyEarned += moneyPerSec;
+                    updatePomoDisplay();
+                } else {
+                    clearInterval(pomoInterval);
+                    pomoRunning = false;
+                    status.innerText = "Concluído! 🎉";
+                    circle.classList.remove('active');
+                    alert("Pomodoro finalizado!");
+                }
+            }, 1000);
+        }
+    }
+
+    function resetPomodoro() {
+        clearInterval(pomoInterval);
+        pomoRunning = false;
+        pomoTime = 25 * 60;
+        moneyEarned = 0;
+        document.querySelector('#pomodoro .btn-primary').innerText = "INICIAR";
+        document.getElementById('pomo-status').innerText = "Pronto";
+        document.getElementById('pomo-circle').classList.remove('active');
+        updatePomoDisplay();
+    }
+
+    function updatePomoDisplay() {
+        const m = Math.floor(pomoTime / 60).toString().padStart(2, '0');
+        const s = (pomoTime % 60).toString().padStart(2, '0');
+        document.getElementById('pomo-timer').innerText = `${m}:${s}`;
+        document.getElementById('pomo-money').innerText = `R$ ${moneyEarned.toFixed(2)}`;
+    }
+
+    // --- EDUCAÇÃO (NOVO) ---
+    const eduTerms = [
+        {t: "SELIC", d: "Taxa básica de juros da economia brasileira."},
+        {t: "CDI", d: "Certificado de Depósito Interbancário. Referência para renda fixa."},
+        {t: "FII", d: "Fundo de Investimento Imobiliário. Paga 'aluguéis' (dividendos)."},
+        {t: "Day Trade", d: "Operações de compra e venda no mesmo dia. Alto risco."},
+        {t: "Reserva de Emergência", d: "6 a 12 meses do custo de vida em liquidez diária."},
+        {t: "IPCA", d: "Índice oficial de inflação no Brasil."},
+        {t: "ROI", d: "Retorno sobre Investimento."},
+        {t: "Vieses Cognitivos", d: "Erros sistemáticos de pensamento que afetam decisões financeiras."}
+    ];
+
+    function filterEdu() {
+        const term = document.getElementById('edu-search').value.toLowerCase();
+        const list = document.getElementById('edu-list');
+        list.innerHTML = eduTerms
+            .filter(i => i.t.toLowerCase().includes(term) || i.d.toLowerCase().includes(term))
+            .map(i => `
+                <div class="panel" style="margin:0; padding:15px;">
+                    <b style="color:var(--accent)">${i.t}</b>
+                    <p style="font-size:0.85rem; margin-top:5px;">${i.d}</p>
+                </div>
+            `).join('');
+    }
+
+    // --- CHATBOT (NOVO) ---
+    function toggleChat() {
+        const w = document.getElementById('chat-widget');
+        w.style.display = w.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function handleChat(e) {
+        if(e.key === 'Enter') sendChat();
+    }
+
+    function sendChat() {
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if(!msg) return;
+
+        // User msg
+        const chatArea = document.getElementById('chat-messages');
+        chatArea.innerHTML += `<div class="msg msg-user">${msg}</div>`;
+        input.value = "";
+        
+        // Bot logic (Regex simples)
+        setTimeout(() => {
+            let response = "Desculpe, não entendi. Tente 'saldo', 'gastos', 'dica' ou 'investimentos'.";
+            const lowerMsg = msg.toLowerCase();
+
+            if(lowerMsg.includes('saldo') || lowerMsg.includes('patrimonio')) {
+                response = `Seu patrimônio líquido atual é ${document.getElementById('total-balance').innerText}.`;
+            } else if(lowerMsg.includes('gasto') || lowerMsg.includes('despesa')) {
+                response = `Neste mês, você gastou ${document.getElementById('dash-expense').innerText}.`;
+            } else if(lowerMsg.includes('invest')) {
+                const totalInv = state.investments.reduce((a,b)=>a+b.val,0);
+                response = `Você tem R$ ${totalInv.toFixed(2)} investidos em ${state.investments.length} ativos.`;
+            } else if(lowerMsg.includes('comida') || lowerMsg.includes('alimentação')) {
+                const food = state.entries.filter(e => e.category.includes('Alimentação') && e.type === 'minus')
+                                          .reduce((a,b)=>a+b.amount,0);
+                response = `Você gastou R$ ${food.toFixed(2)} com alimentação.`;
+            } else if(lowerMsg.includes('dica')) {
+                const tips = [
+                    "Evite gastos por impulso. Espere 24h antes de comprar algo caro.",
+                    "Revise suas assinaturas mensais. Você usa todas?",
+                    "Aporte primeiro, gaste o que sobrar.",
+                    "Não negligencie sua Reserva de Emergência."
+                ];
+                response = tips[Math.floor(Math.random() * tips.length)];
+            }
+
+            chatArea.innerHTML += `<div class="msg msg-bot">${response}</div>`;
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }, 500);
+    }
+
+    // --- FUNÇÕES EXISTENTES PRESERVADAS ---
+    
+    function updateLifeCost() {
+        const amount = parseFloat(document.getElementById('q-amount').value) || 0;
+        const rate = state.config.hourlyRate || 15.62; 
+        const hours = (amount / rate).toFixed(1);
+        document.getElementById('life-cost-preview').innerText = amount > 0 ? `⏳ Custo de Vida: ${hours} horas de trabalho.` : '';
+    }
+
+    function checkExpensivePurchase() {
+        const amt = parseFloat(document.getElementById('q-amount').value) || 0;
+        const inc = parseFloat(document.getElementById('dash-income').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const inputField = document.getElementById('q-amount');
+        if(amt > (inc * 0.1) && inc > 0) {
+            inputField.classList.add('pulse-warning');
+        } else {
+            inputField.classList.remove('pulse-warning');
+        }
+    }
+
+    function generateTaxReport() {
+        let report = "--- RELATÓRIO DE BENS E DIREITOS (FINANCE PRO) ---\n\n";
+        state.investments.forEach(inv => {
+            report += `ATIVO: ${inv.name} | POSIÇÃO ATUAL: R$ ${inv.val.toLocaleString('pt-BR')}\n`;
+        });
+        const blob = new Blob([report], { type: 'text/plain' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "relatorio_ir.txt";
+        link.click();
+    }
+
+    function calcEmergencyReserve() {
+        const months = parseInt(document.getElementById('reserve-months').value);
+        const avgExpenseStr = document.getElementById('dash-expense').innerText;
+        const avgExpense = parseFloat(avgExpenseStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const balStr = document.getElementById('total-balance').innerText;
+        const liquid = parseFloat(balStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        
+        const target = avgExpense * months;
+        const missing = target - liquid;
+        const perc = Math.min((liquid / target) * 100, 100).toFixed(1);
+        
+        const resDiv = document.getElementById('reserve-result');
+        resDiv.style.display = 'block';
+        resDiv.style.background = liquid >= target ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)';
+        
+        resDiv.innerHTML = `
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <b>Alvo (${months} meses):</b> <span>R$ ${target.toLocaleString('pt-BR')}</span>
+            </div>
+            <div class="progress-bg"><div class="progress-fill" style="width:${perc}%; background:var(--warning)"></div></div>
+            <small>${perc}% do objetivo concluído. ${missing > 0 ? 'Faltam R$ ' + missing.toLocaleString('pt-BR') : '✅ Reserva completa!'}</small>
+        `;
+    }
+
+    async function generatePDFReport() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const now = new Date();
+        
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(22);
+        doc.setTextColor(15, 23, 42); 
+        doc.text("FINANCE PRO - RELATÓRIO MENSAL", 20, 30);
+        
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Gerado em: ${now.toLocaleString('pt-BR')}`, 20, 38);
+        doc.line(20, 42, 190, 42);
+
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text("1. Resumo Consolidado", 20, 55);
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Patrimônio Líquido: ${document.getElementById('total-balance').innerText}`, 20, 65);
+        doc.text(`Entradas do Mês: ${document.getElementById('dash-income').innerText}`, 20, 75);
+        doc.text(`Saídas do Mês: ${document.getElementById('dash-expense').innerText}`, 20, 85);
+
+        // Adicionar dívidas no relatório
+        doc.text("2. Dívidas Ativas", 20, 105);
+        let yPos = 115;
+        state.debts.forEach(d => {
+            doc.text(`${d.name}: R$ ${d.val.toFixed(2)}`, 25, yPos);
+            yPos += 7;
+        });
+
+        doc.save(`Relatorio_Ultimate_${now.getTime()}.pdf`);
+        toast("PDF Gerado!");
+    }
+
+    function addEntry() {
+        const desc = document.getElementById('q-desc').value;
+        const amount = parseFloat(document.getElementById('q-amount').value);
+        const type = document.getElementById('q-type').value;
+        const category = document.getElementById('q-cat').value;
+        const priority = document.getElementById('q-priority').value;
+        const satisfaction = document.getElementById('q-satisfaction').value;
+        const isImpulse = document.getElementById('q-impulse').checked;
+        const date = document.getElementById('q-date').value.split('-').reverse().join('/');
+        
+        if(!desc || isNaN(amount)) return toast("Preencha os campos corretamente!");
+        
+        state.entries.unshift({ 
+            id: Date.now(), desc, amount, type, category, priority, date,
+            satisfaction: parseInt(satisfaction) || 5,
+            isImpulse: isImpulse
+        });
+        
+        save();
+        toast(isImpulse ? "Lançamento feito (Cuidado com impulsos! 🛍️)" : "Lançamento efetuado!");
+        document.getElementById('q-desc').value = ''; 
+        document.getElementById('q-amount').value = '';
+        document.getElementById('q-impulse').checked = false;
+        document.getElementById('life-cost-preview').innerText = '';
+    }
+
+    function addCard() {
+        const name = document.getElementById('card-name').value;
+        const limit = parseFloat(document.getElementById('card-limit').value);
+        const used = parseFloat(document.getElementById('card-used').value);
+        if(name && !isNaN(limit)) { state.cards.push({ name, limit, used }); save(); toast("Cartão adicionado!"); }
+    }
+
+    function addDividend() {
+        const asset = document.getElementById('div-asset').value;
+        const val = parseFloat(document.getElementById('div-amount').value);
+        if(asset && val) { state.dividends.unshift({ asset, val, date: new Date().toLocaleDateString() }); save(); toast("Dividendo registrado!"); }
+    }
+
+    function addInvestment() {
+        const name = document.getElementById('inv-name').value;
+        const val = parseFloat(document.getElementById('inv-val').value);
+        if(name && val) { state.investments.push({ name, val }); save(); toast("Ativo adicionado!"); }
+    }
+
+    function addGoal() {
+        const name = document.getElementById('goal-name').value;
+        const target = parseFloat(document.getElementById('goal-target').value);
+        if(name && target) { state.goals.push({ id: Date.now(), name, target }); save(); toast("Meta criada!"); }
+    }
+
+    function addRecurrent() {
+        const desc = document.getElementById('rec-desc').value;
+        const amount = parseFloat(document.getElementById('rec-amount').value);
+        const type = document.getElementById('rec-type').value;
+        if(desc && amount) { state.recurrents.push({ desc, amount, type }); save(); toast("Recorrência salva!"); }
+    }
+
+    function renderAll() {
+        updateBalances();
+        renderHistory();
+        renderInvestments();
+        renderGoals();
+        renderRecurrents();
+        renderHealth();
+        renderBudgetSettings();
+        checkBudgets();
+        updateCharts();
+        calculateForecast();
+        updateUserRank();
+        renderCalendar();
+        renderCards();
+        renderDividends();
+        renderBadges();
+        updateFireProgress();
+        renderRewardSystem();
+        updateRealTimeProjection();
+        analyzeImpulse();
+        updateGeoArbitrage();
+        // Novos renders
+        renderDebts();
+        filterEdu(); // Inicializa glossário
+        injectEnvelopePanel(); // Re-inject envelopes
+    }
+
+    function renderCards() {
+        const container = document.getElementById('card-list');
+        if(!container) return;
+        container.innerHTML = state.cards.map((c, i) => {
+            const perc = (c.used / c.limit) * 100;
+            return `
+                <div class="panel" style="margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between">
+                        <b>💳 ${c.name}</b> <span>${perc.toFixed(1)}% Tomado</span>
+                    </div>
+                    <div class="progress-bg"><div class="progress-fill" style="width:${perc}%; background:${perc > 80 ? 'var(--danger)':'var(--accent)'}"></div></div>
+                    <small>Uso: R$ ${c.used.toFixed(2)} / Limite: R$ ${c.limit.toFixed(2)}</small>
+                    <button onclick="state.cards.splice(${i},1);save()" style="float:right; border:none; background:none; cursor:pointer;">🗑️</button>
+                </div>`;
+        }).join('');
+    }
+
+    function renderDividends() {
+        const container = document.getElementById('div-history');
+        if(!container) return;
+        container.innerHTML = state.dividends.slice(0, 5).map(d => `
+            <div class="list-item">
+                <small>${d.date}</small> <b>${d.asset}</b> <span class="tag-plus">+ R$ ${d.val.toFixed(2)}</span>
+            </div>
+        `).join('') + (state.dividends.length > 5 ? `<small>...e mais ${state.dividends.length - 5}</small>` : '');
+    }
+
+    function renderBadges() {
+        const container = document.getElementById('badges-container');
+        const totalSaved = state.entries.filter(e => e.type === 'plus').reduce((a,b) => a+b.amount, 0);
+        const badges = [
+            { name: "Iniciante", icon: "🌱", condition: state.entries.length > 5 },
+            { name: "Poupador", icon: "🐷", condition: totalSaved > 5000 },
+            { name: "Investidor", icon: "📈", condition: state.investments.length > 0 },
+            { name: "Rentista", icon: "💸", condition: state.dividends.length > 0 },
+            { name: "Debt Free", icon: "🕊️", condition: state.debts.length === 0 },
+            { name: "Planejador", icon: "🎯", condition: state.goals.length > 0 }
+        ];
+        container.innerHTML = badges.map(b => `
+            <div class="badge-item ${b.condition ? 'unlocked' : ''}">
+                <span class="badge-icon">${b.icon}</span>
+                <span class="badge-name">${b.name}</span>
+            </div>
+        `).join('');
+    }
+
+    function updateFireProgress() {
+        const monthlyExp = parseFloat(document.getElementById('dash-expense').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 1;
+        const liquid = parseFloat(document.getElementById('total-balance').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const invested = state.investments.reduce((a,b)=>a+b.val,0);
+        const totalWealth = liquid + invested - state.debts.reduce((a,b)=>a+b.val,0); // Subtrai dívidas
+        const fireNumber = monthlyExp * 300;
+        const progress = Math.min((totalWealth / fireNumber) * 100, 100).toFixed(2);
+        document.getElementById('fire-progress').style.width = `${progress}%`;
+        document.getElementById('fire-text').innerText = `${progress}% do caminho para a liberdade`;
+    }
+
+    function backupData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+        const anchor = document.createElement('a');
+        anchor.href = dataStr;
+        anchor.download = "finance_ultimate_backup.json";
+        anchor.click();
+    }
+    
+    function importData(event) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(confirm("Isso substituirá seus dados atuais. Confirmar?")) {
+                    state = imported;
+                    save();
+                    location.reload();
+                }
+            } catch(err) { alert("Arquivo inválido"); }
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+
+    function exportToCSV() {
+        let csv = "Data;Descricao;Valor;Tipo;Categoria;Prioridade\n";
+        state.entries.forEach(e => {
+            csv += `${e.date};${e.desc};${e.amount.toFixed(2)};${e.type};${e.category};${e.priority}\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.setAttribute("download", "extrato_financeiro.csv");
+        link.click();
+    }
+
+    function updateBalances() {
+        let inc = 0, exp = 0;
+        const now = new Date();
+        state.entries.forEach(e => {
+            const [d, m, y] = e.date.split('/');
+            if(parseInt(m) === (now.getMonth() + 1) && parseInt(y) === now.getFullYear()) {
+                e.type === 'plus' ? inc += e.amount : exp += e.amount;
+            }
+        });
+        const totalIn = state.entries.filter(e => e.type === 'plus').reduce((a,b)=>a+b.amount,0);
+        const totalOut = state.entries.filter(e => e.type === 'minus').reduce((a,b)=>a+b.amount,0);
+        const bal = totalIn - totalOut;
+        document.getElementById('total-balance').innerText = bal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        document.getElementById('dash-income').innerText = inc.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        document.getElementById('dash-expense').innerText = exp.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const rate = inc > 0 ? ((inc - exp) / inc * 100) : 0;
+        document.getElementById('savings-rate').innerText = rate.toFixed(1) + '%';
+    }
+
+    function renderCalendar() {
+        const container = document.getElementById('calendar-list');
+        container.innerHTML = '';
+        state.recurrents.forEach(r => {
+            container.innerHTML += `
+                <div class="list-item" style="border-left: 4px solid var(--info);">
+                    <div><b>${r.desc}</b><br><small>Recorrente</small></div>
+                    <div style="color: ${r.type==='plus'?'var(--accent)':'var(--danger)'}">R$ ${r.amount.toFixed(2)}</div>
+                </div>`;
+        });
+    }
+
+    function calculateForecast() {
+        const today = new Date();
+        const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+        const currentDay = today.getDate();
+        const expStr = document.getElementById('dash-expense').innerText;
+        const exp = parseFloat(expStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const incStr = document.getElementById('dash-income').innerText;
+        const inc = parseFloat(incStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const dailyAvg = exp / (currentDay || 1);
+        const projectedExp = dailyAvg * daysInMonth;
+        const forecast = inc - projectedExp;
+        const forecastEl = document.getElementById('forecast-val');
+        forecastEl.innerText = forecast.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        forecastEl.style.color = forecast >= 0 ? 'var(--accent)' : 'var(--danger)';
+    }
+
+    function updateUserRank() {
+        const rate = parseFloat(document.getElementById('savings-rate').innerText);
+        const rankEl = document.getElementById('user-rank');
+        if (rate <= 0) rankEl.innerText = "Nível: Bronze (Em Risco)";
+        else if (rate < 15) rankEl.innerText = "Nível: Prata (Poupador)";
+        else if (rate < 30) rankEl.innerText = "Nível: Ouro (Investidor)";
+        else rankEl.innerText = "Nível: Diamante (Mestre FIRE)";
+    }
+
+    function checkBudgets() {
+        const catTotals = {};
+        state.entries.filter(e => e.type === 'minus').forEach(e => {
+            catTotals[e.category] = (catTotals[e.category] || 0) + e.amount;
+        });
+        let alerts = "";
+        for(let cat in state.budgets) {
+            if(state.budgets[cat] > 0 && catTotals[cat] > state.budgets[cat]) {
+                alerts += `<div class="toast" style="background:var(--danger); position:relative; margin-bottom:5px;">⚠️ Limite estourado: ${cat}</div>`;
+            }
+        }
+        document.getElementById('budget-alerts').innerHTML = alerts;
+    }
+
+    function calcDream() {
+        const price = parseFloat(document.getElementById('dream-price').value);
+        const incStr = document.getElementById('dash-income').innerText;
+        const inc = parseFloat(incStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const expStr = document.getElementById('dash-expense').innerText;
+        const exp = parseFloat(expStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const savings = inc - exp;
+        const res = document.getElementById('dream-res');
+        if(savings <= 0) {
+            res.style.background = "#fee2e2";
+            res.innerHTML = "<b>Análise Negativa:</b> Seu fluxo atual não permite acumular para este sonho.";
+        } else {
+            const months = Math.ceil(price / savings);
+            res.style.background = "#dcfce7";
+            res.innerHTML = `Com R$ ${savings.toFixed(2)}/mês, você conquista este sonho em <b>${months} meses</b> (Aprox. ${(months/12).toFixed(1)} anos).`;
+        }
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('full-history-list');
+        const search = document.getElementById('search-history').value.toLowerCase();
+        const month = document.getElementById('filter-month').value;
+        const prio = document.getElementById('filter-priority').value;
+        list.innerHTML = '';
+        state.entries.forEach((e, i) => {
+            const [d, m, y] = e.date.split('/');
+            if(search && !e.desc.toLowerCase().includes(search) && !e.category.toLowerCase().includes(search)) return;
+            if(month && `${y}-${m}` !== month) return;
+            if(prio !== 'todos' && e.priority !== prio) return;
+
+            list.innerHTML += `
+                <div class="list-item">
+                    <div>
+                        <b>${e.desc}</b> 
+                        <span class="tag tag-priority">${e.priority || 'Extra'}</span>
+                        <span class="tag-satisfaction">${'⭐'.repeat(e.satisfaction || 5)}</span>
+                        ${e.isImpulse ? '<span class="tag-minus" style="font-size:8px; padding:2px">IMPULSO</span>' : ''}
+                        <br><small>${e.date} | ${e.category}</small>
+                    </div>
+                    <div class="${e.type==='plus'?'tag-plus':'tag-minus'}">
+                        R$ ${e.amount.toFixed(2)} 
+                        <button onclick="state.entries.splice(${i},1);save()" style="border:none;background:none;cursor:pointer;margin-left:10px;">🗑️</button>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function renderInvestments() {
+        const container = document.getElementById('invest-list');
+        container.innerHTML = state.investments.map((inv, i) => `
+            <div class="list-item">
+                <span><b>${inv.name}</b></span>
+                <span>R$ ${inv.val.toFixed(2)} <button onclick="state.investments.splice(${i},1);save()" style="border:none;background:none;cursor:pointer">🗑️</button></span>
+            </div>`).join('');
+    }
+
+    function renderGoals() {
+        const container = document.getElementById('goals-container');
+        const balStr = document.getElementById('total-balance').innerText;
+        const bal = parseFloat(balStr.replace(/[^\d,-]/g, '').replace(',', '.'));
+        container.innerHTML = state.goals.map((g, i) => {
+            const perc = Math.min((bal / g.target) * 100, 100).toFixed(1);
+            return `
+                <div class="panel">
+                    <b>${g.name}</b><br><small>Alvo: R$ ${g.target.toFixed(2)}</small>
+                    <div class="progress-bg"><div class="progress-fill" style="width:${perc}%"></div></div>
+                    <span>${perc}% concluído</span>
+                    <button onclick="state.goals.splice(${i},1);save()" style="float:right;border:none;background:none;cursor:pointer">🗑️</button>
+                </div>`;
+        }).join('');
+    }
+
+    function renderRecurrents() {
+        const container = document.getElementById('recurrent-list');
+        container.innerHTML = state.recurrents.map((r, i) => `
+            <div class="list-item">
+                <span>${r.desc}</span>
+                <span class="${r.type==='plus'?'tag-plus':'tag-minus'}">R$ ${r.amount.toFixed(2)} <button onclick="state.recurrents.splice(${i},1);save()" style="border:none;background:none;cursor:pointer">🗑️</button></span>
+            </div>`).join('');
+    }
+
+    function renderHealth() {
+        const incStr = document.getElementById('dash-income').innerText;
+        const inc = parseFloat(incStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 1;
+        const expStr = document.getElementById('dash-expense').innerText;
+        const exp = parseFloat(expStr.replace(/[^\d,-]/g, '').replace(',', '.'));
+        const balStr = document.getElementById('total-balance').innerText;
+        const bal = parseFloat(balStr.replace(/[^\d,-]/g, '').replace(',', '.'));
+        const ratio = (exp / inc) * 100;
+        const status = document.getElementById('health-status');
+        if(ratio < 60) { status.style.background = "#dcfce7"; status.innerHTML = "<h2>💎 Imbatível</h2><p>Você gasta muito menos do que ganha.</p>"; }
+        else if(ratio < 90) { status.style.background = "#fef9c3"; status.innerHTML = "<h2>⚖️ Estável</h2><p>Monitoramento necessário para crescimento.</p>"; }
+        else { status.style.background = "#fee2e2"; status.innerHTML = "<h2>🚨 Alerta Crítico</h2><p>Déficit de capital iminente.</p>"; }
+        
+        const inflacaoEstimada = exp * 0.005; 
+        status.innerHTML += `<div style="margin-top:15px; font-size:0.85rem;">⚠️ <b>Rastreador de Erosão:</b> A inflação estimada consome <b>R$ ${inflacaoEstimada.toFixed(2)}</b> do seu poder de compra este mês.</div>`;
+        
+        const months = (bal / (exp || 1)).toFixed(1);
+        document.getElementById('survival-timer').innerText = `${months} Meses`;
+        document.getElementById('cost-day').innerText = `R$ ${(exp / 30).toFixed(2)}`;
+        document.getElementById('cost-hour').innerText = `R$ ${(exp / 720).toFixed(2)}`;
+        document.getElementById('smart-tips').innerHTML = `
+            • <b>Reserva:</b> Alvo R$ ${(exp * 6).toFixed(2)} para 6 meses.<br>
+            • <b>Foco:</b> Seus gastos essenciais são ${(state.entries.filter(e=>e.priority==='Essencial').length / (state.entries.length || 1) * 100).toFixed(0)}% do volume de lançamentos.`;
+    }
+
+    function renderBudgetSettings() {
+        const container = document.getElementById('budget-settings');
+        container.innerHTML = '';
+        for(let cat in state.budgets) {
+            container.innerHTML += `<div><label><small>${cat}</small></label><input type="number" class="b-input" data-cat="${cat}" value="${state.budgets[cat]}"></div>`;
+        }
+    }
+
+    function saveBudgets() {
+        document.querySelectorAll('.b-input').forEach(i => state.budgets[i.dataset.cat] = parseFloat(i.value) || 0);
+        save();
+        toast("Configurações salvas!");
+    }
+
+    function updateCharts() {
+        const catData = {};
+        state.entries.filter(e => e.type === 'minus').forEach(e => catData[e.category] = (catData[e.category] || 0) + e.amount);
+        if(charts.cat) charts.cat.destroy();
+        charts.cat = new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: { labels: Object.keys(catData), datasets: [{ data: Object.values(catData), backgroundColor: ['#10b981', '#3b82f6', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'] }] },
+            options: { plugins: { legend: { position: 'bottom' } } }
+        });
+        const balStr = document.getElementById('total-balance').innerText;
+        const liquid = parseFloat(balStr.replace(/[^\d,-]/g, '').replace(',', '.'));
+        const invested = state.investments.reduce((a,b)=>a+b.val,0);
+        if(charts.asset) charts.asset.destroy();
+        charts.asset = new Chart(document.getElementById('assetChart'), {
+            type: 'pie',
+            data: { labels: ['Disponível', 'Investido'], datasets: [{ data: [liquid, invested], backgroundColor: ['#3b82f6', '#10b981'] }] }
+        });
+        const evoData = {};
+        state.entries.forEach(e => {
+            const [d, m, y] = e.date.split('/');
+            const k = `${m}/${y}`;
+            if(!evoData[k]) evoData[k] = { inc: 0, exp: 0 };
+            e.type === 'plus' ? evoData[k].inc += e.amount : evoData[k].exp += e.amount;
+        });
+        const labels = Object.keys(evoData).slice(-6);
+        if(charts.evo) charts.evo.destroy();
+        charts.evo = new Chart(document.getElementById('evolutionChart'), {
+            type: 'line',
+            data: { labels, datasets: [
+                { label: 'Ganhos', data: labels.map(l => evoData[l].inc), borderColor: '#10b981', tension: 0.3, fill: true, backgroundColor: 'rgba(16, 185, 129, 0.1)' },
+                { label: 'Gastos', data: labels.map(l => evoData[l].exp), borderColor: '#ef4444', tension: 0.3, fill: true, backgroundColor: 'rgba(239, 68, 68, 0.1)' }
+            ]},
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+        if(charts.radar) charts.radar.destroy();
+        charts.radar = new Chart(document.getElementById('radarChart'), {
+            type: 'radar',
+            data: {
+                labels: ['Economia', 'Investimento', 'Controle', 'Essencial', 'Lazer'],
+                datasets: [{
+                    label: 'Perfil Financeiro',
+                    data: [
+                        parseFloat(document.getElementById('savings-rate').innerText) || 0,
+                        (invested / (liquid+invested) * 100) || 0,
+                        (Object.values(state.budgets).filter(v=>v>0).length * 10),
+                        (100 - (state.entries.filter(e=>e.priority==='Extra').length * 10)),
+                        50
+                    ],
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderColor: '#3b82f6'
+                }]
+            },
+            options: { scales: { r: { beginAtZero: true, max: 100 } } }
+        });
+        if(charts.inv) charts.inv.destroy();
+        charts.inv = new Chart(document.getElementById('investChart'), {
+            type: 'polarArea',
+            data: { labels: state.investments.map(i => i.name), datasets: [{ data: state.investments.map(i => i.val), backgroundColor: ['#1e293b', '#10b981', '#3b82f6', '#f59e0b'] }] }
+        });
+    }
+
+    async function convertCurrency() {
+        const from = document.getElementById('from-curr').value;
+        const to = document.getElementById('to-curr').value;
+        const amt = document.getElementById('conv-amt').value;
+        const resEl = document.getElementById('conv-res');
+        const detEl = document.getElementById('conv-details');
+        if(from === to) { resEl.innerText = amt; detEl.innerText = ""; return; }
+        try {
+            const response = await fetch(`https://economia.awesomeapi.com.br/last/${from}-${to}`);
+            const data = await response.json();
+            const pair = from + to;
+            if(data[pair]) {
+                const info = data[pair];
+                const rate = parseFloat(info.bid);
+                const total = amt * rate;
+                resEl.innerText = total.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+                detEl.innerText = `1 ${from} = ${rate.toFixed(4)} ${to}`;
+                document.getElementById('curr-stats').innerHTML = `
+                    <small>Variação: <b style="color:${info.pctChange >= 0 ? 'var(--accent)':'var(--danger)'}">${info.pctChange}%</b></small><br>
+                    <small>Alta: ${info.high} | Baixa: ${info.low}</small>`;
+                const balStr = document.getElementById('total-balance').innerText;
+                const globalBal = parseFloat(balStr.replace(/[^\d,-]/g, '').replace(',', '.'));
+                document.getElementById('global-wealth').innerText = `${to} ${(globalBal * rate).toLocaleString('pt-BR')}`;
+            }
+        } catch(e) { resEl.innerText = "OFFLINE"; }
+    }
+
+    function swapCurrencies() {
+        const from = document.getElementById('from-curr');
+        const to = document.getElementById('to-curr');
+        const temp = from.value;
+        from.value = to.value;
+        to.value = temp;
+        convertCurrency();
+    }
+
+    function calcCompound() {
+        const init = parseFloat(document.getElementById('sim-init').value) || 0;
+        const mon = parseFloat(document.getElementById('sim-mon').value) || 0;
+        const rate = (parseFloat(document.getElementById('sim-rate').value)/100)/12;
+        const months = (parseFloat(document.getElementById('sim-years').value) || 0) * 12;
+        let total = init;
+        for(let i=0; i<months; i++) total = (total + mon) * (1 + rate);
+        document.getElementById('sim-res').innerText = `R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+    }
+
+    function calcFIRE() {
+        const cost = parseFloat(document.getElementById('fire-cost').value);
+        const target = (cost * 12) / 0.04;
+        document.getElementById('fire-res').innerHTML = `
+            <div style="padding:20px; background:var(--bg-body); border-radius:10px; border-left:5px solid var(--accent);">
+                <small>Capital necessário para parar de trabalhar:</small>
+                <h2 style="color:var(--accent)">R$ ${target.toLocaleString('pt-BR')}</h2>
+                <p><small>*Baseado na retirada segura de 4% ao ano.</small></p>
+            </div>`;
+    }
+
+    function calcPM() {
+        const qa = parseFloat(document.getElementById('pm-qtd-atual').value) || 0;
+        const pa = parseFloat(document.getElementById('pm-preco-atual').value) || 0;
+        const qn = parseFloat(document.getElementById('pm-qtd-nova').value) || 0;
+        const pn = parseFloat(document.getElementById('pm-preco-novo').value) || 0;
+        const totalQ = qa + qn;
+        const totalV = (qa * pa) + (qn * pn);
+        const pm = totalV / totalQ;
+        document.getElementById('pm-res').innerHTML = `Novo Preço Médio: <span style="color:var(--accent)">R$ ${pm.toFixed(2)}</span><br><small>Total de cotas: ${totalQ}</small>`;
+    }
+
+    function calcFva() {
+        const imovel = parseFloat(document.getElementById('fva-imovel').value) || 0;
+        const parcela = parseFloat(document.getElementById('fva-parcela').value) || 0;
+        const aluguel = parseFloat(document.getElementById('fva-aluguel').value) || 0;
+        const selic = (parseFloat(document.getElementById('fva-selic').value) || 10) / 100;
+        
+        const rendimentoMensal = (imovel * (selic / 12));
+        const diff = rendimentoMensal - aluguel;
+
+        let html = `O rendimento do capital (R$ ${imovel.toLocaleString()}) seria de <b>R$ ${rendimentoMensal.toFixed(2)}/mês</b>.<br>`;
+        if(rendimentoMensal > aluguel) {
+            html += `<span style="color:var(--accent)">✅ Alugar é melhor:</span> Você paga o aluguel e ainda sobram R$ ${diff.toFixed(2)} do rendimento.`;
+        } else {
+            html += `<span style="color:var(--warning)">🏠 Comprar/Financiar pode ser melhor</span> se a valorização do imóvel superar o custo do capital.`;
+        }
+        document.getElementById('fva-res').innerHTML = html;
+    }
+
+    function analyzeImpulse() {
+        const impulseTotal = state.entries
+            .filter(e => e.isImpulse)
+            .reduce((acc, curr) => acc + curr.amount, 0);
+        
+        if(impulseTotal > 0) {
+            const tips = document.getElementById('smart-tips');
+            tips.innerHTML += `
+                <div style="margin-top:10px; padding:10px; background:rgba(239, 68, 68, 0.1); border-radius:8px; border-left:4px solid var(--danger);">
+                    ⚠️ <b>Taxa de Impulso:</b> Você já gastou <b>R$ ${impulseTotal.toFixed(2)}</b> por impulso. 
+                    Isso renderia <b>R$ ${(impulseTotal * 0.10).toFixed(2)}</b>/ano investido.
+                </div>`;
+        }
+    }
+
+    async function updateGeoArbitrage() {
+        const expStr = document.getElementById('dash-expense').innerText;
+        const exp = parseFloat(expStr.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const container = document.getElementById('geo-arbitrage');
+        if(!container || exp === 0) return;
+
+        try {
+            const res = await fetch(`https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,THB-BRL`);
+            const data = await res.json();
+            const usd = exp / parseFloat(data.USDBRL.bid);
+            const eur = exp / parseFloat(data.EURBRL.bid);
+            
+            container.innerHTML = `
+                <div class="panel" style="margin:0; padding:10px; text-align:center; background:rgba(59, 130, 246, 0.05)">
+                    <small>🇺🇸 Estilo USA</small><br><b>$ ${usd.toFixed(2)}</b>
+                </div>
+                <div class="panel" style="margin:0; padding:10px; text-align:center; background:rgba(16, 185, 129, 0.05)">
+                    <small>🇪🇺 Estilo Europa</small><br><b>€ ${eur.toFixed(2)}</b>
+                </div>
+            `;
+        } catch (e) { container.innerHTML = "<small>Erro ao carregar câmbio geográfico</small>"; }
+    }
+
+    function clearAll() { if(confirm("ESTA AÇÃO É IRREVERSÍVEL. Apagar todos os dados do Finance PRO?")) { localStorage.clear(); location.reload(); } }
+
+    function renderRewardSystem() {
+        const rate = parseFloat(document.getElementById('savings-rate').innerText) || 0;
+        const tipsContainer = document.getElementById('smart-tips');
+        if(rate > 20) {
+            const premio = (rate * 5).toFixed(2);
+            tipsContainer.innerHTML += `<div style="margin-top:10px; padding:10px; background:rgba(139, 92, 246, 0.1); border-radius:8px; border-left:4px solid var(--purple);">
+                🎁 <b>Mimo Merecido:</b> Pela sua excelente economia, você pode gastar <b>R$ ${premio}</b> com lazer extra hoje!
+            </div>`;
+        }
+    }
+
+    function updateRealTimeProjection() {
+        const liquid = parseFloat(document.getElementById('total-balance').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const inc = parseFloat(document.getElementById('dash-income').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const exp = parseFloat(document.getElementById('dash-expense').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const monthlySavings = inc - exp;
+        
+        if(monthlySavings > 0) {
+            const monthsToMillion = Math.ceil((1000000 - liquid) / monthlySavings);
+            if(monthsToMillion > 0 && monthsToMillion < 1200) {
+                const footer = document.querySelector('.container');
+                let banner = document.getElementById('million-banner');
+                if(!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'million-banner';
+                    banner.style = "text-align:center; padding:40px; color:var(--text-muted); font-size:0.8rem; opacity:0.5";
+                    footer.appendChild(banner);
+                }
+                banner.innerText = `Mantendo este ritmo de aporte, seu primeiro R$ 1.000.000,00 virá em aproximadamente ${monthsToMillion} meses.`;
+            }
+        }
+    }
+
+    function injectEnvelopePanel() {
+        const dashCol = document.querySelector('.main-col');
+        if(dashCol && !document.getElementById('panel-envelopes')) {
+            const panel = document.createElement('div');
+            panel.id = 'panel-envelopes';
+            panel.className = 'panel';
+            panel.innerHTML = `<h3>📂 Envelopes de Destinação (Lucro)</h3>
+                               <p style="font-size:0.7rem; color:var(--text-muted)">Sugestão de distribuição para o saldo restante.</p>
+                               <div id="envelope-content"></div>`;
+            dashCol.insertBefore(panel, dashCol.children[2]);
+            updateEnvelopes();
+        }
+    }
+
+    function updateEnvelopes() {
+        const cont = document.getElementById('envelope-content');
+        if(!cont) return;
+        const inc = parseFloat(document.getElementById('dash-income').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const exp = parseFloat(document.getElementById('dash-expense').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const profit = Math.max(0, inc - exp);        
+        const envs = [
+            { n: "Segurança (50%)", v: profit * 0.5, c: "var(--accent)" },
+            { n: "Liberdade (30%)", v: profit * 0.3, c: "var(--purple)" },
+            { n: "Livre (20%)", v: profit * 0.2, c: "var(--info)" }
+        ];
+        cont.innerHTML = envs.map(e => `
+            <div style="margin-top:8px">
+                <div style="display:flex; justify-content:space-between; font-size:0.75rem"><span>${e.n}</span><b>R$ ${e.v.toFixed(2)}</b></div>
+                <div class="progress-bg" style="height:4px; margin:4px 0"><div class="progress-fill" style="width:100%; background:${e.c}"></div></div>
+            </div>
+        `).join('');
+    }
+
+    function improveHealthTips() {
+        const tipBox = document.getElementById('smart-tips');
+        if(!tipBox) return;
+        const exp = parseFloat(document.getElementById('dash-expense').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const inc = parseFloat(document.getElementById('dash-income').innerText.replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        
+        if(exp > (inc * 0.8) && inc > 0) {
+            const warning = document.createElement('div');
+            warning.style = "padding:10px; background:rgba(239, 68, 68, 0.1); border-radius:8px; border-left:4px solid var(--danger); margin-bottom:10px; font-size:0.8rem; color:var(--danger)";
+            warning.innerHTML = "<b>⚠️ ALERTA DE RISCO:</b> Seus gastos superam 80% da renda. Recomenda-se reduzir custos fixos imediatamente.";
+            tipBox.prepend(warning);
+        }
+    }
+
+    // Inicialização
+    window.onload = () => { convertCurrency(); setTimeout(renderAll, 500); };
+
+    // Atalho Ghost Mode
+    document.addEventListener('keydown', (e) => {
+        if(e.key.toLowerCase() === 'p' && e.ctrlKey) {
+            e.preventDefault();
+            toggleGhostMode();
+        }
+    });
+</script>
+</body>
+</html>
