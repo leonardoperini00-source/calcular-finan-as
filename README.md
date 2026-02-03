@@ -1,2 +1,2 @@
-# calcular-finan-as
+# calcular-financas
 calculate all your finances
